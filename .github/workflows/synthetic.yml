@@ -1,0 +1,28 @@
+name: Synthetic PR CI
+on:
+  pull_request:
+    branches: [main]
+permissions: {}
+jobs:
+  fixture:
+    name: synthetic-fixture-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate synthetic fixture at exact PR head
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ && "$PR_NUMBER" =~ ^[0-9]+$ ]]
+          git init -q "$RUNNER_TEMP/fixture"
+          cd "$RUNNER_TEMP/fixture"
+          git fetch -q --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "refs/pull/$PR_NUMBER/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$PR_HEAD"
+          value=$(git show FETCH_HEAD:fixture.txt)
+          if [ "$value" != 'synthetic-pass' ]; then
+            printf '%s\n' 'Synthetic fixture rejected as expected for the negative case.'
+            exit 1
+          fi
+          printf '%s\n' 'Synthetic fixture accepted.'
